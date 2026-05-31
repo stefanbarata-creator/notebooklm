@@ -1,0 +1,6 @@
+flask==3.0.3
+anthropic==0.28.0
+yfinance==0.2.40
+apscheduler==3.10.4
+python-dotenv==1.0.0
+requests==2.32.3
