@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Stock Portfolio</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --border: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --green: #3fb950;
+      --red: #f85149;
+      --blue: #58a6ff;
+      --purple: #bc8cff;
+      --yellow: #d29922;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    header h1 { font-size: 18px; font-weight: 600; color: var(--blue); }
+    header .date { color: var(--muted); font-size: 12px; }
+
+    .container { max-width: 1200px; margin: 0 auto; padding: 24px 16px; }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+    }
+    .stat-card .label { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
+    .stat-card .value { font-size: 22px; font-weight: 600; }
+    .stat-card .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .green { color: var(--green) !important; }
+    .red { color: var(--red) !important; }
+
+    .run-btn {
+      background: var(--blue);
+      color: #0d1117;
+      border: none;
+      border-radius: 6px;
+      padding: 10px 20px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .run-btn:hover { opacity: 0.85; }
+    .run-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .sections { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 24px; }
+    @media (max-width: 768px) { .sections { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .card-header {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      font-weight: 600;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .badge {
+      background: var(--border);
+      border-radius: 10px;
+      padding: 2px 8px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    table { width: 100%; border-collapse: collapse; }
+    th { padding: 8px 16px; text-align: left; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid var(--border); font-weight: 500; }
+    td { padding: 10px 16px; border-bottom: 1px solid var(--border); font-size: 13px; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: rgba(255,255,255,0.02); }
+
+    .action-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .action-BUY { background: rgba(63, 185, 80, 0.15); color: var(--green); }
+    .action-SELL { background: rgba(248, 81, 73, 0.15); color: var(--red); }
+    .action-HOLD { background: rgba(88, 166, 255, 0.15); color: var(--blue); }
+    .action-WATCH { background: rgba(210, 153, 34, 0.15); color: var(--yellow); }
+
+    .reasoning-tooltip {
+      color: var(--muted);
+      font-size: 12px;
+      max-width: 300px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .full-width { grid-column: 1 / -1; }
+
+    #ai-output {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      margin-top: 16px;
+      font-family: monospace;
+      font-size: 12px;
+      max-height: 400px;
+      overflow-y: auto;
+      display: none;
+    }
+    #ai-output.visible { display: block; }
+
+    .pick-entry {
+      margin-bottom: 16px;
+      padding: 12px;
+      background: rgba(255,255,255,0.02);
+      border-radius: 6px;
+      border-left: 3px solid var(--border);
+    }
+    .pick-entry.BUY { border-left-color: var(--green); }
+    .pick-entry.SELL { border-left-color: var(--red); }
+    .pick-entry.HOLD { border-left-color: var(--blue); }
+    .pick-entry.WATCH { border-left-color: var(--yellow); }
+    .pick-symbol { font-weight: 700; font-size: 15px; }
+    .pick-reasoning { color: var(--muted); margin-top: 4px; line-height: 1.5; }
+
+    .spinner {
+      width: 14px; height: 14px;
+      border: 2px solid rgba(0,0,0,0.3);
+      border-top-color: #0d1117;
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+      display: none;
+    }
+    .spinner.visible { display: inline-block; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .empty { padding: 24px; text-align: center; color: var(--muted); }
+    .conf-bar { display: flex; align-items: center; gap: 6px; }
+    .conf-dots span { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--border); margin-right: 2px; }
+    .conf-dots span.filled { background: var(--blue); }
+
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>AI Stock Portfolio</h1>
+  <span class="date">{{ today }}</span>
+</header>
+
+<div class="container">
+
+  <div class="top-bar">
+    <div class="stats-grid" style="flex:1; margin-bottom:0; margin-right:16px;">
+      <div class="stat-card">
+        <div class="label">Total Value</div>
+        <div class="value">${{ "{:,.2f}".format(total_value) }}</div>
+        <div class="sub">Started with $100,000</div>
+      </div>
+      <div class="stat-card">
+        <div class="label">Cash</div>
+        <div class="value">${{ "{:,.2f}".format(cash) }}</div>
+        <div class="sub">{{ "{:.1f}".format(cash / total_value * 100) }}% of portfolio</div>
+      </div>
+      <div class="stat-card">
+        <div class="label">Invested</div>
+        <div class="value">${{ "{:,.2f}".format(total_mv) }}</div>
+        <div class="sub">{{ holdings|length }} position(s)</div>
+      </div>
+      <div class="stat-card">
+        <div class="label">Total P&amp;L</div>
+        <div class="value {{ 'green' if total_pnl >= 0 else 'red' }}">
+          {{ "+" if total_pnl >= 0 else "" }}${{ "{:,.2f}".format(total_pnl) }}
+        </div>
+        <div class="sub {{ 'green' if total_pnl >= 0 else 'red' }}">
+          {{ "+" if total_pnl_pct >= 0 else "" }}{{ "{:.2f}".format(total_pnl_pct) }}%
+        </div>
+      </div>
+    </div>
+    <button class="run-btn" onclick="runPicks()">
+      <span class="spinner" id="spinner"></span>
+      <span id="btn-text"> Run AI Picks</span>
+    </button>
+  </div>
+
+  <div id="ai-output"></div>
+
+  <div class="sections">
+
+    <!-- Holdings -->
+    <div class="card">
+      <div class="card-header">
+        Holdings
+        <span class="badge">{{ holdings|length }}</span>
+      </div>
+      {% if holdings %}
+      <table>
+        <thead>
+          <tr>
+            <th>Symbol</th>
+            <th>Shares</th>
+            <th>Price</th>
+            <th>Value</th>
+            <th>P&amp;L</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for h in holdings %}
+          <tr>
+            <td style="font-weight:600">{{ h.symbol }}</td>
+            <td>{{ h.shares }}</td>
+            <td>${{ "{:,.2f}".format(h.current_price) }}</td>
+            <td>${{ "{:,.2f}".format(h.market_value) }}</td>
+            <td class="{{ 'green' if h.pnl >= 0 else 'red' }}">
+              {{ "+" if h.pnl >= 0 else "" }}{{ "{:.1f}".format(h.pnl_pct) }}%
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <div class="empty">No positions yet — run AI picks to start investing</div>
+      {% endif %}
+    </div>
+
+    <!-- Recent AI Picks -->
+    <div class="card">
+      <div class="card-header">
+        Recent AI Picks
+        <span class="badge">{{ recent_picks|length }}</span>
+      </div>
+      {% if recent_picks %}
+      <table>
+        <thead>
+          <tr>
+            <th>Symbol</th>
+            <th>Action</th>
+            <th>Confidence</th>
+            <th>Reasoning</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in recent_picks %}
+          <tr title="{{ p.reasoning }}">
+            <td style="font-weight:600">{{ p.symbol }}</td>
+            <td><span class="action-badge action-{{ p.action }}">{{ p.action }}</span></td>
+            <td>
+              <div class="conf-bar">
+                <div class="conf-dots">
+                  {% for i in range(1, 11) %}
+                  <span class="{{ 'filled' if i <= p.confidence else '' }}"></span>
+                  {% endfor %}
+                </div>
+                <span style="color:var(--muted);font-size:11px">{{ p.confidence }}/10</span>
+              </div>
+            </td>
+            <td><div class="reasoning-tooltip">{{ p.reasoning }}</div></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <div class="empty">No picks yet</div>
+      {% endif %}
+    </div>
+
+    <!-- Trade History -->
+    <div class="card full-width">
+      <div class="card-header">
+        Trade History
+        <span class="badge">{{ recent_trades|length }}</span>
+      </div>
+      {% if recent_trades %}
+      <table>
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Symbol</th>
+            <th>Action</th>
+            <th>Shares</th>
+            <th>Price</th>
+            <th>Total</th>
+            <th>Reasoning</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for t in recent_trades %}
+          <tr>
+            <td style="color:var(--muted)">{{ t.executed_at[:16] }}</td>
+            <td style="font-weight:600">{{ t.symbol }}</td>
+            <td><span class="action-badge action-{{ t.action }}">{{ t.action }}</span></td>
+            <td>{{ t.shares }}</td>
+            <td>${{ "{:,.2f}".format(t.price) }}</td>
+            <td>${{ "{:,.2f}".format(t.total) }}</td>
+            <td><div class="reasoning-tooltip">{{ t.reasoning }}</div></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <div class="empty">No trades executed yet</div>
+      {% endif %}
+    </div>
+
+  </div>
+</div>
+
+<script>
+async function runPicks() {
+  const btn = document.querySelector('.run-btn');
+  const spinner = document.getElementById('spinner');
+  const btnText = document.getElementById('btn-text');
+  const output = document.getElementById('ai-output');
+
+  btn.disabled = true;
+  spinner.classList.add('visible');
+  btnText.textContent = ' Analyzing markets...';
+  output.classList.add('visible');
+  output.innerHTML = '<span style="color:#8b949e">Claude is analyzing the market and making decisions...</span>';
+
+  try {
+    const res = await fetch('/api/run-picks', { method: 'POST' });
+    const data = await res.json();
+
+    if (data.success) {
+      let html = '';
+      for (const dec of data.decisions) {
+        const cls = dec.action || 'WATCH';
+        const executed = dec.executed ? `<span style="color:#3fb950"> ✓ Executed @ $${dec.execution_price?.toFixed(2)}</span>` :
+          (dec.executed === false ? `<span style="color:#f85149"> ✗ ${dec.error || 'Not executed'}</span>` : '');
+        html += `<div class="pick-entry ${cls}">
+          <div><span class="pick-symbol">${dec.symbol}</span>
+          &nbsp;<span class="action-badge action-${cls}">${cls}</span>
+          ${dec.shares ? `&nbsp;<span style="color:#8b949e">${dec.shares} shares</span>` : ''}
+          &nbsp;Confidence: ${dec.confidence}/10
+          ${executed}</div>
+          <div class="pick-reasoning">${dec.reasoning || ''}</div>
+        </div>`;
+      }
+      output.innerHTML = html || '<span style="color:#3fb950">No actionable picks this run.</span>';
+      setTimeout(() => location.reload(), 2000);
+    } else {
+      output.innerHTML = `<span style="color:#f85149">Error: ${data.error}</span>`;
+    }
+  } catch (e) {
+    output.innerHTML = `<span style="color:#f85149">Request failed: ${e.message}</span>`;
+  } finally {
+    btn.disabled = false;
+    spinner.classList.remove('visible');
+    btnText.textContent = ' Run AI Picks';
+  }
+}
+</script>
+
+</body>
+</html>
